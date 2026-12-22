@@ -436,3 +436,39 @@ resource "aws_cloudwatch_metric_alarm" "pipeline_execution_timed_out" {
     ManagedBy = "terraform"
   }
 }
+
+# The alarms above only see runs that started. This one fires when no build
+# finishes at all, for example because a schedule is off.
+
+resource "aws_cloudwatch_log_metric_filter" "builds_completed" {
+  name           = "avpipeline-builds-completed"
+  log_group_name = aws_cloudwatch_log_group.avpipeline.name
+  # Printed by scripts/run_phase2_aws.R after the files are published.
+  pattern = "\"=== PHASE 2 COMPLETE ===\""
+
+  metric_transformation {
+    name      = "BuildsCompleted"
+    namespace = "avpipeline"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "no_build" {
+  alarm_name          = "avpipeline-no-build"
+  comparison_operator = "LessThanThreshold"
+  metric_name         = aws_cloudwatch_log_metric_filter.builds_completed.metric_transformation[0].name
+  namespace           = aws_cloudwatch_log_metric_filter.builds_completed.metric_transformation[0].namespace
+  statistic           = "Sum"
+  threshold           = 1
+  # The longest normal wait, Sunday's build to Tuesday's, is about 49 hours.
+  period             = 3600
+  evaluation_periods = 54
+  alarm_description  = "No pipeline build has finished in 54 hours - check that the schedules are on"
+  alarm_actions      = [aws_sns_topic.pipeline_notifications.arn]
+  treat_missing_data = "breaching"
+
+  tags = {
+    Name      = "avpipeline-no-build-alarm"
+    ManagedBy = "terraform"
+  }
+}
