@@ -37,16 +37,19 @@ get_api_function_for_data_type <- function(data_type) {
 #' @param batch_plan named list: Keyed by ticker, each element a list with
 #'   fetch_requirements and ticker_tracking
 #' @param api_key character: Alpha Vantage API key
-#' @param throttle_capacity numeric: Token bucket capacity (default: 1)
-#' @param throttle_fill_time numeric: Seconds to refill one token (default: 0.5,
-#'   i.e. 120 req/min — held under the 150/min premium limit for headroom)
+#' @param throttle_capacity numeric: Token bucket capacity (default: 5). Not 1:
+#'   with a single token, httr2's parallel queue sends about 61 requests a
+#'   minute whatever the fill time (measured with httr2 1.2.2)
+#' @param throttle_fill_time numeric: Seconds to refill the whole bucket
+#'   (default: 5 * 60 / 130, i.e. 130 req/min — held under the 150/min premium
+#'   limit for headroom)
 #' @return list of request specs, each containing: request, ticker, data_type, extra_params
 #' @keywords internal
 build_batch_requests <- function(
   batch_plan,
   api_key,
-  throttle_capacity = 1,
-  throttle_fill_time = 0.5
+  throttle_capacity = 5,
+  throttle_fill_time = 5 * 60 / 130
 ) {
   validate_character_scalar(api_key, name = "api_key")
 

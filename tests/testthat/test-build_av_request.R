@@ -60,6 +60,14 @@ test_that("build_av_request validates api_key is character scalar", {
   )
 })
 
+test_that("both builders default to the same 130 requests a minute", {
+  pace <- function(f) {
+    60 * formals(f)$throttle_capacity / eval(formals(f)$throttle_fill_time)
+  }
+  expect_equal(pace(build_av_request), 130)
+  expect_equal(pace(build_batch_requests), 130)
+})
+
 # --- Webfakes throttle tests ---
 
 test_that("req_throttle limits rate with req_perform_parallel", {
@@ -85,6 +93,33 @@ test_that("req_throttle limits rate with req_perform_parallel", {
   # 6 requests at 1/s: first 1 instant, then 5 more at 1/s = ~5s
   expect_gte(duration, 4.0)
   expect_length(responses, 6)
+})
+
+test_that("the default throttle reaches its pace in parallel", {
+  skip_if_not_installed("webfakes")
+
+  app <- webfakes::new_app()
+  app$get("/query", function(req, res) res$send_json(list(ok = TRUE)))
+  server <- webfakes::local_app_process(app)
+
+  defaults <- formals(build_av_request)
+  requests <- lapply(1:13, function(i) {
+    httr2::request(server$url("/query")) %>%
+      httr2::req_throttle(
+        capacity = defaults$throttle_capacity,
+        fill_time_s = eval(defaults$throttle_fill_time),
+        realm = "av_test_default"
+      )
+  })
+
+  start <- Sys.time()
+  httr2::req_perform_parallel(requests, progress = FALSE)
+  duration <- as.numeric(difftime(Sys.time(), start, units = "secs"))
+
+  # 5 at once, then 8 more at 130 a minute: about 3.7s. One token at a time
+  # took 12s, at half the pace it was set to.
+  expect_gte(duration, 3.2)
+  expect_lte(duration, 7)
 })
 
 test_that("max_active does not bypass throttle", {
