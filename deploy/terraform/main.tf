@@ -55,16 +55,14 @@ resource "aws_s3_bucket_lifecycle_configuration" "artifacts" {
     }
   }
 
+  # Old versions only. The current raw files must never expire: a company that
+  # stops trading is no longer rewritten, and this is its whole history.
   rule {
     id     = "delete-old-raw-data"
     status = "Enabled"
 
     filter {
       prefix = "raw/"
-    }
-
-    expiration {
-      days = 365
     }
 
     noncurrent_version_expiration {
