@@ -140,7 +140,7 @@ This automated script will:
 - **Step Functions**: Orchestrates Phase 1 → Phase 2 sequencing with 8-hour timeouts per phase and automatic retry (2 attempts, exponential backoff)
 - **ECS Fargate**: Serverless container execution. Phase 1 runs on 4 vCPU / 8GB (batch API + parallel S3 writes); Phase 2 runs on 4 vCPU / 8GB for parallel processing
 - **S3**: Artifact storage with lifecycle policies — TTM artifacts expire after 30 days, raw data after 365 days
-- **EventBridge**: Weekly scheduling (Sundays at 2am ET triggers the Step Functions state machine)
+- **EventBridge**: Three schedules for the Step Functions state machine: the weekly full run (Sundays 06:00 UTC), the evening capture of the day's closing quotes (Mon-Fri 23:00 UTC), and the daily run that picks up new financials and builds the artifacts (Tue-Sat 07:00 UTC)
 - **CloudWatch**: Alarms on Step Functions execution failures and timeouts, both notify via SNS
 - **SNS**: Email notifications for pipeline success/failure/alarms
 - **Parameter Store**: Secure API key storage

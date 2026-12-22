@@ -49,3 +49,26 @@ test_that("raw OHLCV passes through unchanged", {
   expect_equal(msft$close, 426.99)
   expect_equal(msft$volume, 47250541)
 })
+
+test_that("a quote with no close is dropped, not stored as a bar", {
+  quotes <- bulk_fixture() %>%
+    dplyr::mutate(close = dplyr::if_else(ticker == "IBM", NA_real_, close))
+  expect_equal(normalize_bulk_quotes_to_price_schema(quotes)$ticker, "MSFT")
+
+  zeroed <- dplyr::mutate(quotes, close = dplyr::coalesce(close, 0))
+  expect_equal(normalize_bulk_quotes_to_price_schema(zeroed)$ticker, "MSFT")
+})
+
+test_that("an overnight pull of blank quotes leaves the stored bars alone", {
+  stored <- normalize_bulk_quotes_to_price_schema(bulk_fixture())
+  blank <- bulk_fixture() %>%
+    dplyr::mutate(close = NA_real_) %>%
+    normalize_bulk_quotes_to_price_schema()
+
+  expect_equal(nrow(blank), 0)
+  expect_equal(names(blank), names(stored))
+  expect_equal(
+    accumulate_interim_quotes(stored, blank),
+    dplyr::arrange(stored, ticker, date)
+  )
+})

@@ -10,7 +10,8 @@
 # and supersedes interim bars on its next pass.
 #
 # Output: s3://{bucket}/interim/interim_quotes.parquet
-# Sourced by run_phase1_aws.R when FETCH_MODE=bulk_interim.
+# Sourced by run_phase1_aws.R when FETCH_MODE is interim_only (evening) or
+# bulk_interim (daily).
 # ============================================================================
 
 devtools::load_all()
@@ -26,7 +27,12 @@ if (s3_bucket == "") {
 phase_start_time <- Sys.time()
 log_phase_start(
   "PHASE 1 (DAILY): INTERIM PRICES",
-  sprintf("ETF: %s | Bucket: %s | Mode: bulk_interim", etf_symbol, s3_bucket)
+  sprintf(
+    "ETF: %s | Bucket: %s | Mode: %s",
+    etf_symbol,
+    s3_bucket,
+    Sys.getenv("FETCH_MODE")
+  )
 )
 
 api_key <- get_api_key_from_parameter_store(
@@ -40,11 +46,14 @@ etf_tickers <- get_financial_statement_tickers(etf_symbol = etf_symbol)
 s3_tickers <- s3_list_existing_tickers(s3_bucket, aws_region)
 all_tickers <- unique(c(etf_tickers, s3_tickers))
 
+# Storing closes is the evening run's whole job, so without them it must fail
+# (and be retried) rather than report success. The daily run expects blanks.
 interim <- fetch_and_store_interim_quotes(
   symbols = all_tickers,
   bucket_name = s3_bucket,
   api_key = api_key,
-  region = aws_region
+  region = aws_region,
+  min_close_share = if (Sys.getenv("FETCH_MODE") == "interim_only") 0.5 else 0
 )
 
 duration <- round(

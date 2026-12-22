@@ -136,7 +136,8 @@ resource "aws_sfn_state_machine" "pipeline" {
     States = {
       # Default fetchMode/phase2Mode when the execution input omits them (manual
       # runs). Weekly passes {fetchMode=full}; daily passes
-      # {fetchMode=bulk_interim, phase2Mode=price_only}.
+      # {fetchMode=bulk_interim, phase2Mode=incremental}; the evening quote
+      # capture passes {fetchMode=interim_only, phase2Mode=skip}.
       ResolveFetchMode = {
         Type = "Choice"
         Choices = [{
@@ -192,7 +193,7 @@ resource "aws_sfn_state_machine" "pipeline" {
           }
         }
         ResultPath = "$.phase1Result"
-        Next       = "Phase2Generate"
+        Next       = "NeedsPhase2"
         Retry = [{
           ErrorEquals     = ["States.Timeout", "States.TaskFailed"]
           IntervalSeconds = 60
@@ -204,6 +205,20 @@ resource "aws_sfn_state_machine" "pipeline" {
           Next        = "PipelineFailed"
           ResultPath  = "$.error"
         }]
+      }
+      # The evening capture only stores quotes. The next daily run builds from
+      # them, so a published artifact is never rewritten the same day.
+      NeedsPhase2 = {
+        Type = "Choice"
+        Choices = [{
+          Variable     = "$.phase2Mode"
+          StringEquals = "skip"
+          Next         = "Phase2Skipped"
+        }]
+        Default = "Phase2Generate"
+      }
+      Phase2Skipped = {
+        Type = "Succeed"
       }
       Phase2Generate = {
         Type           = "Task"

@@ -21,8 +21,17 @@ variable "schedule_expression" {
   default     = "cron(0 6 ? * SUN *)"
 }
 
+variable "quotes_schedule_expression" {
+  # The hour is 6 PM ET in winter and 7 PM in summer. It must stay between the
+  # close and about 8:30 PM ET: since December 2026 Alpha Vantage blanks the
+  # day's prices in its bulk quotes then, when overnight trading starts.
+  description = "EventBridge cron expression for the evening capture of the day's closing quotes (Mon-Fri 23:00 UTC)"
+  type        = string
+  default     = "cron(0 23 ? * MON-FRI *)"
+}
+
 variable "daily_schedule_expression" {
-  description = "EventBridge cron expression for the daily price-only pipeline run (Tue-Sat 07:00 UTC captures the prior trading day's close)"
+  description = "EventBridge cron expression for the daily pipeline run (Tue-Sat 07:00 UTC: new financials, then both artifacts, with the closes the evening capture stored)"
   type        = string
   default     = "cron(0 7 ? * TUE-SAT *)"
 }

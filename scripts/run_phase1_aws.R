@@ -42,11 +42,15 @@ tryCatch(
     # The daily run (bulk_interim) does two things: fast bulk-quote price interim,
     # then the smart quarterly fetch so new earnings are picked up the day they
     # post (writing the Phase 1 manifest). Per-ticker price/splits backfill stays
-    # on the weekly full run. All other modes run the per-ticker fetch directly.
+    # on the weekly full run. The evening run (interim_only) stops after the
+    # quotes: that is when they still carry the day's close. All other modes run
+    # the per-ticker fetch directly.
     if (fetch_mode == "bulk_interim") {
       source("/app/scripts/run_phase1_interim_prices.R")
       Sys.setenv(FETCH_MODE = "quarterly_only")
       source("/app/scripts/run_phase1_fetch.R")
+    } else if (fetch_mode == "interim_only") {
+      source("/app/scripts/run_phase1_interim_prices.R")
     } else {
       source("/app/scripts/run_phase1_fetch.R")
     }

@@ -347,6 +347,27 @@ resource "aws_cloudwatch_event_target" "step_functions" {
   input     = jsonencode({ fetchMode = "full" })
 }
 
+# EventBridge Rule for the evening quote capture
+
+resource "aws_cloudwatch_event_rule" "pipeline_schedule_quotes" {
+  name                = "avpipeline-schedule-quotes"
+  description         = "Triggers the evening capture of the day's closing quotes"
+  schedule_expression = var.quotes_schedule_expression
+
+  tags = {
+    Name      = "avpipeline-schedule-quotes"
+    ManagedBy = "terraform"
+  }
+}
+
+resource "aws_cloudwatch_event_target" "step_functions_quotes" {
+  rule      = aws_cloudwatch_event_rule.pipeline_schedule_quotes.name
+  target_id = "avpipeline-stepfunctions-quotes"
+  arn       = aws_sfn_state_machine.pipeline.arn
+  role_arn  = aws_iam_role.eventbridge_sfn_role.arn
+  input     = jsonencode({ fetchMode = "interim_only", phase2Mode = "skip" })
+}
+
 # EventBridge Rule for the daily price-only run
 
 resource "aws_cloudwatch_event_rule" "pipeline_schedule_daily" {

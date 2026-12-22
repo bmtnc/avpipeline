@@ -20,4 +20,9 @@ fields are provisional: \code{adjusted_close} equals raw \code{close} and the co
 action fields are neutral until the weekly TIME_SERIES_DAILY_ADJUSTED run
 re-derives them.
 }
+\details{
+A quote with no close is dropped. From about 8:30 PM ET until the next open,
+Alpha Vantage blanks the prices; stored, such a row would replace the real
+bar of the same date, because accumulation keeps the newest.
+}
 \keyword{internal}

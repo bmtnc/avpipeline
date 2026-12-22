@@ -10,6 +10,8 @@
 #' @param api_key character: API key (uses get_api_key() if NULL)
 #' @param region character: AWS region (default: "us-east-1")
 #' @param chunk_size integer: Symbols per API call (default: 100, the endpoint max)
+#' @param min_close_share numeric: Share of symbols that must come back with a
+#'   close; with fewer, nothing is stored and the call fails (default: 0)
 #' @return tibble: the full accumulated interim store that was written
 #' @keywords internal
 fetch_and_store_interim_quotes <- function(
@@ -17,7 +19,8 @@ fetch_and_store_interim_quotes <- function(
   bucket_name,
   api_key = NULL,
   region = "us-east-1",
-  chunk_size = 100
+  chunk_size = 100,
+  min_close_share = 0
 ) {
   if (!is.character(symbols) || length(symbols) == 0) {
     stop(
@@ -39,6 +42,16 @@ fetch_and_store_interim_quotes <- function(
     }) %>%
     dplyr::bind_rows() %>%
     normalize_bulk_quotes_to_price_schema()
+
+  closes <- sprintf(
+    "Bulk quotes with a close: %d of %d symbols",
+    nrow(new_quotes),
+    length(symbols)
+  )
+  message(closes)
+  if (nrow(new_quotes) < min_close_share * length(symbols)) {
+    stop("fetch_and_store_interim_quotes(): too few closes. ", closes)
+  }
 
   existing <- s3_read_interim_quotes(bucket_name, region)
   combined <- accumulate_interim_quotes(existing, new_quotes)

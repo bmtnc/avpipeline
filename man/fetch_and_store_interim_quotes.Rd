@@ -9,7 +9,8 @@ fetch_and_store_interim_quotes(
   bucket_name,
   api_key = NULL,
   region = "us-east-1",
-  chunk_size = 100
+  chunk_size = 100,
+  min_close_share = 0
 )
 }
 \arguments{
@@ -22,6 +23,9 @@ fetch_and_store_interim_quotes(
 \item{region}{character: AWS region (default: "us-east-1")}
 
 \item{chunk_size}{integer: Symbols per API call (default: 100, the endpoint max)}
+
+\item{min_close_share}{numeric: Share of symbols that must come back with a
+close; with fewer, nothing is stored and the call fails (default: 0)}
 }
 \value{
 tibble: the full accumulated interim store that was written
