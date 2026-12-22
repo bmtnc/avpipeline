@@ -48,8 +48,8 @@ parse_response_by_type <- function(
 #' @param published_days integer: Days of prices last published, named by ticker
 #'   (default: NULL = store every history)
 #' @return Named list by ticker, each containing named list by data_type with
-#'   success, data, error, outputsize_used, and refused_days: the length of a
-#'   price history that was not stored
+#'   success, data, error, outputsize_used, and refused: one row about a price
+#'   history that was not stored (ticker, days, published_days, last_date)
 #' @keywords internal
 process_batch_responses <- function(
   responses,
@@ -85,12 +85,17 @@ process_batch_responses <- function(
         } else {
           data <- parse_response_by_type(resp, ticker, data_type, extra_params)
 
-          refused_days <- NULL
+          refused <- NULL
           if (
             data_type == "price" &&
               is_truncated_price_history(nrow(data), published_days[ticker])
           ) {
-            refused_days <- nrow(data)
+            refused <- tibble::tibble(
+              ticker = ticker,
+              days = nrow(data),
+              published_days = published_days[[ticker]],
+              last_date = max(data$date)
+            )
             data <- NULL
           }
 
@@ -107,7 +112,7 @@ process_batch_responses <- function(
             data = data,
             error = NULL,
             outputsize_used = extra_params$outputsize,
-            refused_days = refused_days
+            refused = refused
           )
         }
       },

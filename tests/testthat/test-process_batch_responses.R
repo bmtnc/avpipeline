@@ -140,8 +140,16 @@ test_that("a much shorter price history does not replace the stored one", {
   refused <- stored$results$AXL$price
   expect_true(refused$success)
   expect_null(refused$data)
-  expect_equal(refused$refused_days, 1L)
-  expect_null(stored$results$AAPL$price$refused_days)
+  expect_equal(
+    refused$refused,
+    tibble::tibble(
+      ticker = "AXL",
+      days = 1L,
+      published_days = 5400L,
+      last_date = as.Date("2026-12-20")
+    )
+  )
+  expect_null(stored$results$AAPL$price$refused)
 })
 
 test_that("new tickers, small corrections and other data types are stored", {
@@ -182,4 +190,25 @@ test_that("the baseline counts the published days of each ticker", {
     }
   )
   expect_equal(count_published_price_days("bucket"), c(AAPL = 2L, AXL = 1L))
+})
+
+test_that("kept histories of tickers that still trade stand out", {
+  kept <- tibble::tibble(
+    ticker = c("AXL", "PNFP"),
+    days = c(1L, 245L),
+    published_days = c(5400L, 5500L),
+    last_date = as.Date(c("2025-11-05", "2026-12-24"))
+  )
+  both <- describe_kept_histories(kept, as.Date("2026-12-27"))
+  expect_equal(both$n_to_check, 1L)
+  expect_match(both$text, "please check: PNFP (245 of 5500 days)\n", fixed = TRUE)
+  expect_match(both$text, "No longer trading: AXL (1 of 5400 days)\n", fixed = TRUE)
+
+  dead <- describe_kept_histories(kept[1, ], as.Date("2026-12-27"))
+  expect_equal(dead$n_to_check, 0L)
+  expect_no_match(dead$text, "please check")
+
+  nothing <- list(text = "", n_to_check = 0L)
+  expect_equal(describe_kept_histories(NULL, as.Date("2026-12-27")), nothing)
+  expect_equal(describe_kept_histories(kept[0, ], as.Date("2026-12-27")), nothing)
 })

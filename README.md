@@ -200,7 +200,7 @@ Iterates through all tickers sequentially, fetching data from Alpha Vantage and 
 - Within ±5 days of predicted earnings → fetch
 - Otherwise → skip
 
-**History guard**: After a company is bought, renamed or restructured, Alpha Vantage may answer for its ticker with a few days of prices. A new price history with less than nine tenths of the days last published for the ticker is not stored; the stored one stays, and the Phase 1 email lists the ticker. To accept a shorter history on purpose, load the ticker with `add_tickers_to_artifact()`.
+**History guard**: After a company is bought, renamed or restructured, Alpha Vantage may answer for its ticker with a few days of prices. A new price history with less than nine tenths of the days last published for the ticker is not stored; the stored one stays, and the Phase 1 email lists the ticker. If the refused history is current, the ticker still trades and needs a look, because splits and dividends no longer reach its stored history; the email subject then counts it. To accept a shorter history on purpose, load the ticker with `add_tickers_to_artifact()`.
 
 ### Phase 2: Generate Artifacts
 

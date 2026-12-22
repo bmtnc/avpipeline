@@ -114,7 +114,7 @@ success_count <- 0
 error_count <- 0
 skip_count <- 0
 failed_tickers <- character(0)
-kept_histories <- character(0)
+kept_histories <- NULL
 
 batch_plan_all <- list()
 skip_tickers <- character(0)
@@ -322,18 +322,10 @@ if (n_to_fetch > 0) {
                 price_has_full_history = TRUE
               )
 
-              refused_days <- ticker_results$price$refused_days
-              if (!is.null(refused_days)) {
-                kept_histories <- c(
-                  kept_histories,
-                  sprintf(
-                    "%s (%d of %d days)",
-                    ticker,
-                    refused_days,
-                    published_days[[ticker]]
-                  )
-                )
-              }
+              kept_histories <- dplyr::bind_rows(
+                kept_histories,
+                ticker_results$price$refused
+              )
             }
 
             if (isTRUE(fetch_requirements$splits)) {
@@ -480,12 +472,10 @@ log_phase_end(
   duration_seconds = phase_duration
 )
 log_failed_tickers(failed_tickers)
-if (length(kept_histories) > 0) {
-  log_pipeline(sprintf(
-    "Kept %d stored price histories, the new ones were much shorter: %s",
-    length(kept_histories),
-    paste(kept_histories, collapse = ", ")
-  ))
+
+kept_histories <- describe_kept_histories(kept_histories, reference_date)
+if (kept_histories$text != "") {
+  log_pipeline(kept_histories$text)
 }
 
 # Return log for use by run_pipeline_aws.R

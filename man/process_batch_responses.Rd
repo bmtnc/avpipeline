@@ -26,8 +26,8 @@ process_batch_responses(
 }
 \value{
 Named list by ticker, each containing named list by data_type with
-success, data, error, outputsize_used, and refused_days: the length of a
-price history that was not stored
+success, data, error, outputsize_used, and refused: one row about a price
+history that was not stored (ticker, days, published_days, last_date)
 }
 \description{
 Parses all responses, writes parquet files to a local temp directory,

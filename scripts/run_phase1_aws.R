@@ -137,26 +137,11 @@ tryCatch(
       ""
     }
 
-    # Neither field exists in interim_only mode, which fetches no histories.
+    # Absent in interim_only mode, like kept_histories: it fetches no histories.
     guard_block <- if (isTRUE(phase1_summary$history_guard_off)) {
       paste0(
         "WARNING: the price history guard was off, there was no published ",
         "price file to compare with\n\n"
-      )
-    } else {
-      ""
-    }
-
-    kept_block <- if (length(phase1_summary$kept_histories) > 0) {
-      paste0(
-        "Price histories kept, the new ones were much shorter (",
-        length(phase1_summary$kept_histories),
-        ", first 20 listed):\n  ",
-        paste(
-          utils::head(phase1_summary$kept_histories, 20),
-          collapse = ", "
-        ),
-        "\n\n"
       )
     } else {
       ""
@@ -187,7 +172,7 @@ tryCatch(
       interim_block,
       failed_block,
       guard_block,
-      kept_block,
+      phase1_summary$kept_histories$text,
       "Raw data: s3://",
       S3_BUCKET,
       "/raw/\n\n",
@@ -196,8 +181,13 @@ tryCatch(
       " min"
     )
 
-    subject_suffix <- if (phase1_summary$errors > 0) {
-      paste0(" (", phase1_summary$errors, " errors)")
+    n_to_check <- phase1_summary$kept_histories$n_to_check %||% 0L
+    subject_notes <- c(
+      if (phase1_summary$errors > 0) paste(phase1_summary$errors, "errors"),
+      if (n_to_check > 0) paste("price histories to check:", n_to_check)
+    )
+    subject_suffix <- if (length(subject_notes) > 0) {
+      paste0(" (", paste(subject_notes, collapse = ", "), ")")
     } else {
       ""
     }
