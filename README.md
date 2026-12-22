@@ -139,9 +139,9 @@ This automated script will:
 
 - **Step Functions**: Orchestrates Phase 1 → Phase 2 sequencing with 8-hour timeouts per phase and automatic retry (2 attempts, exponential backoff)
 - **ECS Fargate**: Serverless container execution. Phase 1 runs on 4 vCPU / 8GB (batch API + parallel S3 writes); Phase 2 runs on 4 vCPU / 8GB for parallel processing
-- **S3**: Artifact storage with lifecycle policies — TTM artifacts expire after 30 days, raw data after 365 days
+- **S3**: Artifact storage with lifecycle policies — TTM artifacts expire after 30 days. Current raw files never expire, because a company that stops trading is no longer rewritten; their old versions expire after 365 days
 - **EventBridge**: Three schedules for the Step Functions state machine: the weekly full run (Sundays 06:00 UTC), the evening capture of the day's closing quotes (Mon-Fri 23:00 UTC), and the daily run that picks up new financials and builds the artifacts (Tue-Sat 07:00 UTC)
-- **CloudWatch**: Alarms on Step Functions execution failures and timeouts, both notify via SNS
+- **CloudWatch**: Alarms on Step Functions execution failures and timeouts, and one that fires when no build has finished in 54 hours (the execution alarms cannot see a run that never started). All notify via SNS
 - **SNS**: Email notifications for pipeline success/failure/alarms
 - **Parameter Store**: Secure API key storage
 
@@ -200,6 +200,8 @@ Iterates through all tickers sequentially, fetching data from Alpha Vantage and 
 - Within ±5 days of predicted earnings → fetch
 - Otherwise → skip
 
+**History guard**: After a company is bought, renamed or restructured, Alpha Vantage may answer for its ticker with a few days of prices. A new price history with less than nine tenths of the days last published for the ticker is not stored; the stored one stays, and the Phase 1 email lists the ticker. To accept a shorter history on purpose, load the ticker with `add_tickers_to_artifact()`.
+
 ### Phase 2: Generate Artifacts
 
 Supports two modes via `PHASE2_MODE` environment variable:
@@ -224,6 +226,8 @@ Falls back to full reprocess if no manifest or no previous artifact exists.
 **Outputs uploaded to S3:**
 - `ttm_quarterly_artifact.parquet` — quarterly TTM financials for all tickers
 - `price_artifact.parquet` — cleaned daily prices for all tickers
+
+**Price calendar check** (`find_price_gaps()`): After publishing, Phase 2 looks for two or more weekdays in a row with no prices, counted up to the day before the run. A date counts only when at least 95% of the usual names have a price. One missed weekday is allowed, because a holiday looks the same. A gap does not fail the run, because a retry cannot bring prices back; the email subject changes from "Pipeline Success" to "Pipeline WARNING, prices missing".
 
 **Performance (~2,100 tickers on 4 vCPU / 8GB Fargate, full mode ~33 min):**
 - S3 sync + local loading: ~2 min — `aws s3 sync` to local disk, then parallel `arrow::read_parquet()` from local files

@@ -149,9 +149,9 @@ tryCatch(
 
     kept_block <- if (length(phase1_summary$kept_histories) > 0) {
       paste0(
+        "Price histories kept, the new ones were much shorter (",
         length(phase1_summary$kept_histories),
-        " stored price histories kept, the new ones were much shorter ",
-        "(first 20):\n  ",
+        ", first 20 listed):\n  ",
         paste(
           utils::head(phase1_summary$kept_histories, 20),
           collapse = ", "
