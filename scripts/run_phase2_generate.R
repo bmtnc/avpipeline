@@ -470,7 +470,7 @@ log_pipeline(sprintf("Uploaded: s3://%s/%s", s3_bucket, price_s3_key))
 # ============================================================================
 # After publishing, on purpose: older prices are better than none. A gap does
 # not fail the run either, because a retry cannot bring prices back. The email
-# says so instead.
+# says so instead. An empty price file does fail it.
 
 newest_session <- max(list_price_sessions(price_artifact))
 price_gaps <- find_price_gaps(price_artifact, as_of = artifact_date)
