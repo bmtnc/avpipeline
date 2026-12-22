@@ -137,6 +137,31 @@ tryCatch(
       ""
     }
 
+    # Neither field exists in interim_only mode, which fetches no histories.
+    guard_block <- if (isTRUE(phase1_summary$history_guard_off)) {
+      paste0(
+        "WARNING: the price history guard was off, there was no published ",
+        "price file to compare with\n\n"
+      )
+    } else {
+      ""
+    }
+
+    kept_block <- if (length(phase1_summary$kept_histories) > 0) {
+      paste0(
+        length(phase1_summary$kept_histories),
+        " stored price histories kept, the new ones were much shorter ",
+        "(first 20):\n  ",
+        paste(
+          utils::head(phase1_summary$kept_histories, 20),
+          collapse = ", "
+        ),
+        "\n\n"
+      )
+    } else {
+      ""
+    }
+
     success_message <- paste0(
       "TTM Pipeline Phase 1 completed!\n\n",
       "Configuration:\n",
@@ -161,6 +186,8 @@ tryCatch(
       "\n\n",
       interim_block,
       failed_block,
+      guard_block,
+      kept_block,
       "Raw data: s3://",
       S3_BUCKET,
       "/raw/\n\n",

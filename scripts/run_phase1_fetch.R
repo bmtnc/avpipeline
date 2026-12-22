@@ -82,6 +82,20 @@ log_pipeline(sprintf(
   length(setdiff(all_tickers, tickers_with_overview))
 ))
 
+# Baseline of the history guard: a price history much shorter than the published
+# one is not stored. With nothing published there is nothing to compare with, so
+# the run goes on without the guard and its email says so.
+fetches_prices <- fetch_mode != "quarterly_only"
+published_days <- if (fetches_prices) {
+  tryCatch(
+    count_published_price_days(s3_bucket, aws_region),
+    error = function(e) {
+      log_pipeline(sprintf("Price history guard OFF: %s", conditionMessage(e)))
+      NULL
+    }
+  )
+}
+
 if (length(already_processed) > 0) {
   log_pipeline(sprintf(
     "Resuming from checkpoint: %d already processed, %d remaining",
@@ -100,6 +114,7 @@ success_count <- 0
 error_count <- 0
 skip_count <- 0
 failed_tickers <- character(0)
+kept_histories <- character(0)
 
 batch_plan_all <- list()
 skip_tickers <- character(0)
@@ -222,7 +237,8 @@ if (n_to_fetch > 0) {
             responses,
             request_specs,
             s3_bucket,
-            aws_region
+            aws_region,
+            published_days = published_days
           )
         } else {
           batch_results <- list()
@@ -305,6 +321,19 @@ if (n_to_fetch > 0) {
                 price_last_date = price_last_date,
                 price_has_full_history = TRUE
               )
+
+              refused_days <- ticker_results$price$refused_days
+              if (!is.null(refused_days)) {
+                kept_histories <- c(
+                  kept_histories,
+                  sprintf(
+                    "%s (%d of %d days)",
+                    ticker,
+                    refused_days,
+                    published_days[[ticker]]
+                  )
+                )
+              }
             }
 
             if (isTRUE(fetch_requirements$splits)) {
@@ -451,6 +480,13 @@ log_phase_end(
   duration_seconds = phase_duration
 )
 log_failed_tickers(failed_tickers)
+if (length(kept_histories) > 0) {
+  log_pipeline(sprintf(
+    "Kept %d stored price histories, the new ones were much shorter: %s",
+    length(kept_histories),
+    paste(kept_histories, collapse = ", ")
+  ))
+}
 
 # Return log for use by run_pipeline_aws.R
 phase1_log <- pipeline_log
@@ -470,5 +506,7 @@ phase1_summary <- list(
   success = success_count,
   skipped = skip_count,
   errors = length(phase1_failed_tickers),
-  failed_tickers = phase1_failed_tickers
+  failed_tickers = phase1_failed_tickers,
+  kept_histories = kept_histories,
+  history_guard_off = fetches_prices && is.null(published_days)
 )
