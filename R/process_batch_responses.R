@@ -37,18 +37,26 @@ parse_response_by_type <- function(
 #' Parses all responses, writes parquet files to a local temp directory,
 #' then batch uploads to S3 via `aws s3 cp --recursive`.
 #'
+#' A price history much shorter than the published one is not stored; see
+#' is_truncated_price_history(). To accept one on purpose, load the ticker with
+#' add_tickers_to_artifact(), which does not come through here.
+#'
 #' @param responses list: Responses from httr2::req_perform_parallel()
 #' @param request_specs list: Corresponding request specs from build_batch_requests()
 #' @param bucket_name character: S3 bucket name
 #' @param region character: AWS region
+#' @param published_days integer: Days of prices last published, named by ticker
+#'   (default: NULL = store every history)
 #' @return Named list by ticker, each containing named list by data_type with
-#'   success, data, error, outputsize_used
+#'   success, data, error, outputsize_used, and refused_days: the length of a
+#'   price history that was not stored
 #' @keywords internal
 process_batch_responses <- function(
   responses,
   request_specs,
   bucket_name,
-  region
+  region,
+  published_days = NULL
 ) {
   results <- list()
   write_tasks <- list()
@@ -77,6 +85,15 @@ process_batch_responses <- function(
         } else {
           data <- parse_response_by_type(resp, ticker, data_type, extra_params)
 
+          refused_days <- NULL
+          if (
+            data_type == "price" &&
+              is_truncated_price_history(nrow(data), published_days[ticker])
+          ) {
+            refused_days <- nrow(data)
+            data <- NULL
+          }
+
           if (!is.null(data) && nrow(data) > 0) {
             write_tasks[[length(write_tasks) + 1]] <- list(
               data = data,
@@ -89,7 +106,8 @@ process_batch_responses <- function(
             success = TRUE,
             data = data,
             error = NULL,
-            outputsize_used = extra_params$outputsize
+            outputsize_used = extra_params$outputsize,
+            refused_days = refused_days
           )
         }
       },

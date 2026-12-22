@@ -4,7 +4,12 @@
 \alias{load_price_artifact}
 \title{Load Price Artifact from S3}
 \usage{
-load_price_artifact(bucket_name, artifact_date = NULL, region = "us-east-1")
+load_price_artifact(
+  bucket_name,
+  artifact_date = NULL,
+  region = "us-east-1",
+  columns = NULL
+)
 }
 \arguments{
 \item{bucket_name}{character: S3 bucket name}
@@ -12,6 +17,8 @@ load_price_artifact(bucket_name, artifact_date = NULL, region = "us-east-1")
 \item{artifact_date}{Date: Date of the artifact (default: latest)}
 
 \item{region}{character: AWS region (default: "us-east-1")}
+
+\item{columns}{character: Columns to read (default: NULL = all)}
 }
 \value{
 tibble: Daily price data

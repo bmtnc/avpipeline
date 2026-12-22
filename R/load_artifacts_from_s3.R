@@ -38,12 +38,14 @@ load_quarterly_artifact <- function(
 #' @param bucket_name character: S3 bucket name
 #' @param artifact_date Date: Date of the artifact (default: latest)
 #' @param region character: AWS region (default: "us-east-1")
+#' @param columns character: Columns to read (default: NULL = all)
 #' @return tibble: Daily price data
 #' @export
 load_price_artifact <- function(
   bucket_name,
   artifact_date = NULL,
-  region = "us-east-1"
+  region = "us-east-1",
+  columns = NULL
 ) {
   validate_character_scalar(bucket_name, name = "bucket_name")
   validate_character_scalar(region, name = "region")
@@ -60,7 +62,11 @@ load_price_artifact <- function(
     region
   )
 
-  arrow::read_parquet(s3_uri)
+  if (is.null(columns)) {
+    arrow::read_parquet(s3_uri)
+  } else {
+    arrow::read_parquet(s3_uri, col_select = dplyr::all_of(columns))
+  }
 }
 
 

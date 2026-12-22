@@ -96,3 +96,90 @@ test_that("process_batch_responses handles empty response list", {
   results <- process_batch_responses(list(), list(), "test-bucket", "us-east-1")
   expect_length(results, 0)
 })
+
+# --- the price history guard ---
+
+# Runs the batch step on histories of the given lengths (named by ticker) and
+# returns its results with the files that went to S3.
+store_histories <- function(days, published_days, data_type = "price") {
+  uploaded <- character(0)
+  testthat::local_mocked_bindings(
+    parse_response_by_type = function(response, ...) response,
+    system2_with_timeout = function(command, args, ...) {
+      uploaded <<- list.files(args[4], recursive = TRUE)
+      character(0)
+    }
+  )
+  specs <- lapply(names(days), function(ticker) {
+    list(
+      ticker = ticker,
+      data_type = data_type,
+      extra_params = list(outputsize = "full")
+    )
+  })
+  histories <- lapply(days, function(n) {
+    tibble::tibble(date = as.Date("2026-12-21") - seq_len(n), close = 1)
+  })
+  results <- process_batch_responses(
+    unname(histories),
+    specs,
+    "test-bucket",
+    "us-east-1",
+    published_days = published_days
+  )
+  list(results = results, uploaded = uploaded)
+}
+
+test_that("a much shorter price history does not replace the stored one", {
+  stored <- store_histories(
+    days = c(AXL = 1, AAPL = 5528),
+    published_days = c(AXL = 5400L, AAPL = 5527L)
+  )
+  expect_equal(stored$uploaded, "AAPL/price.parquet")
+
+  refused <- stored$results$AXL$price
+  expect_true(refused$success)
+  expect_null(refused$data)
+  expect_equal(refused$refused_days, 1L)
+  expect_null(stored$results$AAPL$price$refused_days)
+})
+
+test_that("new tickers, small corrections and other data types are stored", {
+  expect_equal(
+    store_histories(c(IPO = 3), published_days = c(AAPL = 5527L))$uploaded,
+    "IPO/price.parquet"
+  )
+  expect_equal(
+    store_histories(c(CWAN = 1191), published_days = c(CWAN = 1197L))$uploaded,
+    "CWAN/price.parquet"
+  )
+  expect_equal(
+    store_histories(c(AXL = 1), c(AXL = 5400L), data_type = "splits")$uploaded,
+    "AXL/splits.parquet"
+  )
+})
+
+test_that("without a baseline every history is stored", {
+  expect_equal(
+    store_histories(c(AXL = 1), published_days = NULL)$uploaded,
+    "AXL/price.parquet"
+  )
+})
+
+test_that("a history is refused below nine tenths of the published days", {
+  expect_true(is_truncated_price_history(899, 1000))
+  expect_false(is_truncated_price_history(900, 1000))
+  expect_false(is_truncated_price_history(1, NA))
+  expect_false(is_truncated_price_history(1, integer(0)))
+  expect_false(is_truncated_price_history(NULL, 1000))
+})
+
+test_that("the baseline counts the published days of each ticker", {
+  testthat::local_mocked_bindings(
+    load_price_artifact = function(bucket_name, region, columns) {
+      expect_equal(columns, "ticker")
+      tibble::tibble(ticker = c("AXL", "AAPL", "AAPL"))
+    }
+  )
+  expect_equal(count_published_price_days("bucket"), c(AAPL = 2L, AXL = 1L))
+})

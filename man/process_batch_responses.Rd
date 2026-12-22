@@ -4,7 +4,13 @@
 \alias{process_batch_responses}
 \title{Process Batch Responses from req_perform_parallel}
 \usage{
-process_batch_responses(responses, request_specs, bucket_name, region)
+process_batch_responses(
+  responses,
+  request_specs,
+  bucket_name,
+  region,
+  published_days = NULL
+)
 }
 \arguments{
 \item{responses}{list: Responses from httr2::req_perform_parallel()}
@@ -14,13 +20,22 @@ process_batch_responses(responses, request_specs, bucket_name, region)
 \item{bucket_name}{character: S3 bucket name}
 
 \item{region}{character: AWS region}
+
+\item{published_days}{integer: Days of prices last published, named by ticker
+(default: NULL = store every history)}
 }
 \value{
 Named list by ticker, each containing named list by data_type with
-success, data, error, outputsize_used
+success, data, error, outputsize_used, and refused_days: the length of a
+price history that was not stored
 }
 \description{
 Parses all responses, writes parquet files to a local temp directory,
 then batch uploads to S3 via \verb{aws s3 cp --recursive}.
+}
+\details{
+A price history much shorter than the published one is not stored; see
+is_truncated_price_history(). To accept one on purpose, load the ticker with
+add_tickers_to_artifact(), which does not come through here.
 }
 \keyword{internal}
