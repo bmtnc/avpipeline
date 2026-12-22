@@ -56,6 +56,8 @@ utils::globalVariables(c(
   "in_income_statement",
   "industry",
   "last",
+  "last_missed",
+  "last_session",
   "longTermInvestments_per_share",
   "low",
   "mark",
@@ -98,5 +100,6 @@ utils::globalVariables(c(
   "valid_shares",
   "vega",
   "volume",
-  "week_start"
+  "week_start",
+  "weekdays_missed"
 ))
