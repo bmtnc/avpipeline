@@ -7,7 +7,9 @@ on:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    # The Ubuntu of the production image (rocker/r-ver:4.4.2). On a newer one the
+    # pinned packages have to compile, and some no longer do (later 1.4.2).
+    runs-on: ubuntu-24.04
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       # Set to "true" to fail the build on any lint (once the backlog is cleared).

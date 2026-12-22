@@ -12,7 +12,9 @@ concurrency:
 
 jobs:
   R-CMD-check:
-    runs-on: ubuntu-latest
+    # The Ubuntu of the production image (rocker/r-ver:4.4.2). On a newer one the
+    # pinned packages have to compile, and some no longer do (later 1.4.2).
+    runs-on: ubuntu-24.04
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       # rcmdcheck fails the job on this severity or worse. NOTEs (placeholder
