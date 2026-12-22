@@ -51,6 +51,17 @@ tryCatch(
       source("/app/scripts/run_phase1_fetch.R")
     } else if (fetch_mode == "interim_only") {
       source("/app/scripts/run_phase1_interim_prices.R")
+      # No tickers are fetched in this mode; define every counter the email
+      # reads, so the run cannot fail on an unbound name after storing quotes.
+      phase1_summary <- list(
+        etf = etf_symbol,
+        mode = fetch_mode,
+        tickers = 0L,
+        success = 0L,
+        skipped = 0L,
+        errors = 0L,
+        failed_tickers = character(0)
+      )
     } else {
       source("/app/scripts/run_phase1_fetch.R")
     }
