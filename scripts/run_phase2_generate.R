@@ -466,6 +466,25 @@ unlink(local_price_path)
 log_pipeline(sprintf("Uploaded: s3://%s/%s", s3_bucket, price_s3_key))
 
 # ============================================================================
+# CHECK THE PRICE CALENDAR
+# ============================================================================
+# After publishing, on purpose: older prices are better than none. A gap does
+# not fail the run either, because a retry cannot bring prices back. The email
+# says so instead.
+
+newest_session <- max(list_price_sessions(price_artifact))
+price_gaps <- find_price_gaps(price_artifact, as_of = artifact_date)
+
+log_pipeline(sprintf(
+  "Newest prices: %s | Gaps in the price calendar: %d",
+  newest_session,
+  nrow(price_gaps)
+))
+if (nrow(price_gaps) > 0) {
+  log_pipeline(format_price_gaps(price_gaps))
+}
+
+# ============================================================================
 # SUMMARY
 # ============================================================================
 
@@ -494,6 +513,8 @@ phase2_summary <- list(
   failed_tickers = failed_tickers,
   quarterly_rows = nrow(quarterly_artifact),
   price_rows = nrow(price_artifact),
+  newest_session = newest_session,
+  price_gaps = price_gaps,
   quarterly_s3_key = quarterly_s3_key,
   price_s3_key = price_s3_key
 )

@@ -136,6 +136,7 @@ tryCatch(
 
     success_message <- paste0(
       "TTM Pipeline completed!\n\n",
+      format_price_gaps(phase2_summary$price_gaps),
       "Configuration:\n",
       "  ETF: ",
       phase1_summary$etf,
@@ -184,6 +185,8 @@ tryCatch(
       S3_BUCKET,
       "/",
       phase2_summary$price_s3_key,
+      "\n  Newest prices: ",
+      format(phase2_summary$newest_session),
       "\n\n",
       "Timing:\n",
       "  Phase 1: ",
@@ -197,6 +200,14 @@ tryCatch(
       " min"
     )
 
+    # A price gap is not a failure (see run_phase2_generate.R), but it must not
+    # arrive under a subject that says success.
+    subject_status <- if (nrow(phase2_summary$price_gaps) > 0) {
+      "Pipeline WARNING, prices missing: "
+    } else {
+      "Pipeline Success: "
+    }
+
     total_errors <- phase1_summary$errors + phase2_summary$errors
     subject_suffix <- if (total_errors > 0) {
       paste0(" (", total_errors, " errors)")
@@ -207,7 +218,7 @@ tryCatch(
     send_pipeline_notification(
       topic_arn = SNS_TOPIC_ARN,
       subject = paste0(
-        "Pipeline Success: ",
+        subject_status,
         format(Sys.Date(), "%Y-%m-%d"),
         subject_suffix
       ),
