@@ -116,9 +116,9 @@ test_that("the default throttle reaches its pace in parallel", {
   httr2::req_perform_parallel(requests, progress = FALSE)
   duration <- as.numeric(difftime(Sys.time(), start, units = "secs"))
 
-  # 5 at once, then 8 more at 130 a minute: about 3.7s. One token at a time
-  # took 12s, at half the pace it was set to.
-  expect_gte(duration, 3.2)
+  # 5 at once, then 8 more at 130 a minute: about 4s, or 3.2s for the first call
+  # of a process on Linux. One token at a time took 12s, at half its set pace.
+  expect_gte(duration, 2.5)
   expect_lte(duration, 7)
 })
 
